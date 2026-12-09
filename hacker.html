@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>root@mainframe:~#</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 20px;
+      background-color: #000000;
+      color: #00ff41;
+      font-family: 'Courier New', Courier, monospace;
+      font-size: 15px;
+      line-height: 1.4;
+      text-shadow: 0 0 6px rgba(0, 255, 65, 0.7);
+      overflow-x: hidden;
+      user-select: none;
+    }
+    #console {
+      white-space: pre-wrap;
+      word-break: break-all;
+      padding-bottom: 60px;
+    }
+    #cursor {
+      display: inline-block;
+      width: 10px;
+      height: 18px;
+      background-color: #00ff41;
+      vertical-align: middle;
+      animation: blink 0.8s infinite;
+    }
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+    #popup {
+      display: none;
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      background: #000000;
+      border: 2px solid #00ff41;
+      box-shadow: 0 0 35px rgba(0, 255, 65, 0.6);
+      padding: 24px 48px;
+      font-size: 2rem;
+      font-weight: bold;
+      letter-spacing: 3px;
+      text-align: center;
+      z-index: 100;
+    }
+    #popup.denied {
+      color: #ff2a2a;
+      border-color: #ff2a2a;
+      text-shadow: 0 0 8px rgba(255, 42, 42, 0.8);
+      box-shadow: 0 0 35px rgba(255, 42, 42, 0.6);
+    }
+    #hint {
+      position: fixed;
+      bottom: 12px;
+      right: 16px;
+      font-size: 12px;
+      color: #008f11;
+      background: rgba(0, 0, 0, 0.85);
+      padding: 6px 12px;
+      border: 1px solid #003b00;
+    }
+  </style>
+</head>
+<body>
+  <div id="console"><span id="code"></span><span id="cursor"></span></div>
+  <div id="popup">ACCESS GRANTED</div>
+  <div id="hint">MASH ANY KEYS TO HACK • [ENTER]: ACCESS GRANTED • [SHIFT]: ACCESS DENIED • [ESC]: CLEAR</div>
+
+  <script>
+    const codeEl = document.getElementById('code');
+    const popup = document.getElementById('popup');
+
+    const sourceCode = `
+#include <linux/kernel.h>
+#include <linux/syscalls.h>
+#include <crypto/aes.h>
+
+struct override_packet {
+    uint64_t session_token;
+    uint32_t firewall_mask;
+    char payload[256];
+};
+
+static int bypass_kernel_security(struct override_packet *pkt) {
+    unsigned long flags;
+    if (!pkt || pkt->session_token == 0x00000000) {
+        printk(KERN_ALERT "[!] NULL POINTER INJECTED - REROUTING PROXY...\\n");
+        return -EACCES;
+    }
+
+    local_irq_save(flags);
+    // Decrypting SHA-512 RSA handshake keys
+    for (int i = 0; i < 64; i++) {
+        pkt->firewall_mask ^= (0xDEADBEEF << (i % 8));
+        if ((pkt->firewall_mask & 0xFF) == 0x42) {
+            printk(KERN_INFO "[+] NODE %d UNLOCKED: ROOT PRIVILEGE ESCALATED\\n", i);
+        }
+    }
+    local_irq_restore(flags);
+    return 0;
+}
+
+void initiate_mainframe_breach(const char *target_ip) {
+    struct override_packet exploit;
+    exploit.session_token = 0x7FFF9821A4B0;
+    exploit.firewall_mask = 0xFFFFFFFF;
+    
+    // Establishing encrypted SSH tunnel on port 443
+    while (bypass_kernel_security(&exploit) != 0) {
+        exploit.session_token += 0x1024;
+    }
+}
+`;
+
+    let index = 0;
+
+    function triggerPopup(text, isDenied = false) {
+      popup.textContent = text;
+      popup.className = isDenied ? 'denied' : '';
+      popup.style.display = 'block';
+      setTimeout(() => {
+        popup.style.display = 'none';
+      }, 1500);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        triggerPopup('ACCESS GRANTED', false);
+        return;
+      }
+      if (e.key === 'Shift') {
+        triggerPopup('ACCESS DENIED', true);
+        return;
+      }
+      if (e.key === 'Escape') {
+        codeEl.textContent = '';
+        index = 0;
+        return;
+      }
+
+      // Add 4 characters of code per keypress so typing looks super fast
+      const chunk = sourceCode.slice(index, index + 4);
+      codeEl.textContent += chunk;
+      index += 4;
+
+      if (index >= sourceCode.length) {
+        index = 0;
+      }
+
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+  </script>
+</body>
+</html>
