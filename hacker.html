@@ -55,22 +55,11 @@
       text-shadow: 0 0 8px rgba(255, 42, 42, 0.8);
       box-shadow: 0 0 35px rgba(255, 42, 42, 0.6);
     }
-    #hint {
-      position: fixed;
-      bottom: 12px;
-      right: 16px;
-      font-size: 12px;
-      color: #008f11;
-      background: rgba(0, 0, 0, 0.85);
-      padding: 6px 12px;
-      border: 1px solid #003b00;
-    }
   </style>
 </head>
 <body>
   <div id="console"><span id="code"></span><span id="cursor"></span></div>
   <div id="popup">ACCESS GRANTED</div>
-  <div id="hint">MASH ANY KEYS TO HACK • [ENTER]: ACCESS GRANTED • [SHIFT]: ACCESS DENIED • [ESC]: CLEAR</div>
 
   <script>
     const codeEl = document.getElementById('code');
@@ -79,12 +68,26 @@
     const sourceCode = `
 #include <linux/kernel.h>
 #include <linux/syscalls.h>
+#include <linux/netfilter.h>
 #include <crypto/aes.h>
+#include <crypto/sha512.h>
+
+#define MAX_NODES 4096
+#define OVERRIDE_MAGIC 0xDEADC0DE
+#define RSA_BLOCK_SIZE 512
 
 struct override_packet {
     uint64_t session_token;
     uint32_t firewall_mask;
+    uint16_t port_vector[16];
     char payload[256];
+};
+
+struct orbital_uplink {
+    double azimuth;
+    double elevation;
+    uint64_t frequency_hz;
+    bool handshake_verified;
 };
 
 static int bypass_kernel_security(struct override_packet *pkt) {
@@ -106,16 +109,68 @@ static int bypass_kernel_security(struct override_packet *pkt) {
     return 0;
 }
 
-void initiate_mainframe_breach(const char *target_ip) {
-    struct override_packet exploit;
-    exploit.session_token = 0x7FFF9821A4B0;
-    exploit.firewall_mask = 0xFFFFFFFF;
-    
-    // Establishing encrypted SSH tunnel on port 443
-    while (bypass_kernel_security(&exploit) != 0) {
-        exploit.session_token += 0x1024;
+/* --- MEMORY DUMP: SECTOR 0x00F8A210 ---
+00f8a210: 4f 56 45 52 52 49 44 45 5f 4b 45 59 5f 39 39 34  OVERRIDE_KEY_994
+00f8a220: 7f 45 4c 46 02 01 01 00 00 00 00 00 00 00 00 00  .ELF............
+00f8a230: 03 00 3e 00 01 00 00 00 80 10 40 00 00 00 00 00  ..>.......@.....
+00f8a240: 40 00 00 00 00 00 00 00 b8 31 00 00 00 00 00 00  @........1......
+00f8a250: 00 00 00 00 40 00 38 00 09 00 40 00 1e 00 1d 00  ....@.8...@.....
+------------------------------------- */
+
+void crack_quantum_cipher(uint8_t *buffer, size_t len) {
+    uint64_t prime_seed = 0x9E3779B97F4A7C15ULL;
+    for (size_t offset = 0; offset < len; offset += 8) {
+        uint64_t *block = (uint64_t *)(buffer + offset);
+        *block ^= prime_seed;
+        prime_seed = (prime_seed << 13) | (prime_seed >> 51);
+        if ((offset % 128) == 0) {
+            printf("[*] CRACKING ENTROPY POOL -> 0x%016llX [OK]\\n", *block);
+        }
     }
 }
+
+int hijack_satellite_telemetry(struct orbital_uplink *sat) {
+    if (!sat) return -EINVAL;
+    sat->frequency_hz = 14250000000ULL;
+    sat->azimuth = 214.8842;
+    sat->elevation = 47.1095;
+
+    // Spoofing military-grade IFF transponder signature
+    uint32_t auth_challenge = 0x89ABCDEF;
+    for (int cycle = 0; cycle < 1024; cycle++) {
+        auth_challenge = ((auth_challenge << 5) + auth_challenge) ^ cycle;
+        if (auth_challenge % 97 == 0) {
+            sat->handshake_verified = true;
+            break;
+        }
+    }
+    return sat->handshake_verified ? 0 : -ETIMEDOUT;
+}
+
+class NeuralFirewallDaemon {
+private:
+    bool stealth_mode = true;
+    int active_proxies[12] = {104, 185, 192, 172, 45, 89, 203, 198, 64, 128, 10, 254};
+
+public:
+    void flush_trace_logs() {
+        for (int hop = 0; hop < 12; hop++) {
+            // Overwriting /var/log/auth.log across TOR exit nodes
+            memset((void *)(0x7ffe0000 + hop * 64), 0x00, 64);
+        }
+    }
+
+    void inject_backdoor_daemon(const char *socket_path) {
+        struct override_packet exploit;
+        exploit.session_token = 0x7FFF9821A4B0;
+        exploit.firewall_mask = 0xFFFFFFFF;
+
+        while (bypass_kernel_security(&exploit) != 0) {
+            exploit.session_token += 0x1024;
+        }
+        flush_trace_logs();
+    }
+};
 `;
 
     let index = 0;
@@ -144,7 +199,6 @@ void initiate_mainframe_breach(const char *target_ip) {
         return;
       }
 
-      // Add 4 characters of code per keypress so typing looks super fast
       const chunk = sourceCode.slice(index, index + 4);
       codeEl.textContent += chunk;
       index += 4;
