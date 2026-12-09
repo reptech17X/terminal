@@ -201,19 +201,17 @@ public:
       if (autoTimer) {
         clearInterval(autoTimer);
         autoTimer = null;
-        triggerPopup('AUTO-TYPE: OFF', true);
       } else {
         autoTimer = setInterval(() => typeChunk(3), 25);
-        triggerPopup('AUTO-TYPE: ON', false);
       }
     }
 
-    // Double-click anywhere to toggle Auto-Type
+    // Double-click anywhere to toggle Auto-Type silently
     window.addEventListener('dblclick', toggleAutoType);
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Tab') {
-        e.preventDefault(); // Prevents Tab from switching browser focus
+        e.preventDefault();
         toggleAutoType();
         return;
       }
