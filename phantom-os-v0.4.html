@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PHANTOM OS // v0.2</title>
+<style>
+:root{--bg:#07050a;--panel:#140d1c;--panel2:#171020;--line:#38204f;--green:#c77dff;--muted:#a88bbd;--red:#ff6262;--shadow:0 18px 55px #000b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#d8f5e3;font:14px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer}
+#boot{position:fixed;inset:0;z-index:20;background:#050309;padding:9vh 9vw;color:var(--green);display:flex;flex-direction:column;justify-content:center}
+#boot pre{white-space:pre-wrap;line-height:1.8;text-shadow:0 0 12px #b967ff66}
+.bootbar{height:4px;background:#2b1b39;max-width:520px;margin-top:20px}
+#bootProgress{height:100%;width:0;background:var(--green);box-shadow:0 0 12px var(--green);transition:width .15s}
+#desktop{display:none;position:relative;width:100vw;height:100vh;overflow:hidden;background:radial-gradient(ellipse at 52% 42%,#10251a 0,#0b0710 38%,#050308 78%)}
+#desktop:before{content:"";position:absolute;inset:0;pointer-events:none;opacity:.13;background-image:linear-gradient(#c77dff12 1px,transparent 1px),linear-gradient(90deg,#c77dff12 1px,transparent 1px);background-size:42px 42px}
+.topbar{height:38px;position:absolute;top:0;left:0;right:0;background:#0b0710d9;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 16px;color:var(--muted);z-index:2}
+.brand{color:var(--green);letter-spacing:2px;font-weight:bold}
+.desktop-icons{position:absolute;top:62px;left:24px;display:grid;gap:18px}
+.app-icon{width:88px;border:1px solid transparent;background:transparent;padding:10px 5px;border-radius:8px;text-align:center;color:#d9c0ee}
+.app-icon:hover{background:#321b4988;border-color:#65358d}
+.app-icon .glyph{font-size:27px;display:block;margin-bottom:6px;color:var(--green);text-shadow:0 0 12px #c77dff66}
+.window{position:absolute;top:17%;left:25%;width:min(650px,68vw);height:min(430px,65vh);min-width:300px;min-height:220px;background:#100a17f2;border:1px solid #7540a0;box-shadow:var(--shadow);display:none;flex-direction:column;z-index:4}
+.window.active{display:flex}
+.titlebar{height:36px;flex:none;background:#241433;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 10px;cursor:move;color:var(--green)}
+.win-controls{display:flex;gap:7px}
+.win-controls button{width:22px;height:22px;border:1px solid #28533b;background:#2a1a38;border-radius:4px;color:var(--muted)}
+.win-controls button:hover{color:white;background:#51326a}
+.content{padding:16px;overflow:auto;flex:1}
+.terminal-output{white-space:pre-wrap;color:#e5c9ff;min-height:180px}
+.promptline{display:flex;gap:8px;align-items:center;border-top:1px solid #38204f;padding-top:10px}
+.promptline span{color:var(--green)}
+.promptline input{flex:1;background:transparent;border:0;outline:0;color:#f3e6ff;font:inherit;min-width:0}
+#taskbar{position:absolute;bottom:0;left:0;right:0;height:54px;background:#0b0710ed;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:10px;z-index:8}
+.task{border:1px solid #512b70;background:#1b1225;padding:8px 14px;border-radius:6px;color:var(--green)}
+.task:hover{background:#321b49}
+#clock{position:absolute;right:16px;color:var(--muted)}
+.panel{background:#1a1124;border:1px solid var(--line);padding:14px;border-radius:8px;margin-bottom:12px}
+.panel h3{margin:0 0 8px;color:var(--green);font-size:13px;letter-spacing:1px}
+.muted{color:var(--muted)}
+.status{color:var(--green)}
+#startMenu{display:none;position:absolute;bottom:62px;left:calc(50% - 180px);width:360px;background:#120b19f5;border:1px solid #7540a0;box-shadow:var(--shadow);padding:14px;z-index:10}
+#startMenu.open{display:block}
+.menuitem{width:100%;text-align:left;background:transparent;border:1px solid transparent;padding:10px;border-radius:5px}
+.menuitem:hover{background:#30203f;border-color:#65358d}
+@media(max-width:650px){.window{left:4vw!important;top:12%!important;width:92vw!important;height:70vh!important}.desktop-icons{left:8px;grid-template-columns:repeat(2,88px)}#clock{display:none}}
+
+#loginScreen{position:fixed;inset:0;z-index:15;display:none;align-items:center;justify-content:center;padding:24px;background:radial-gradient(ellipse at 50% 38%,#241333 0,#100a17 48%,#050309 100%)}
+.login-card{width:min(440px,100%);border:1px solid #7540a0;background:#0c0813ed;box-shadow:0 20px 70px #000c,0 0 35px #9b4dce22;padding:28px;border-radius:12px}
+.login-logo{text-align:center;color:#c77dff;font-size:26px;letter-spacing:5px;text-shadow:0 0 18px #c77dff77;margin-bottom:4px}
+.login-sub{text-align:center;color:#a88bbd;font-size:11px;letter-spacing:2px;margin-bottom:24px}
+.profile-list{display:grid;gap:8px;margin:14px 0}
+.profile-choice{width:100%;display:flex;align-items:center;gap:12px;text-align:left;background:#171020;border:1px solid #38204f;padding:12px;border-radius:7px}
+.profile-choice:hover{border-color:#c77dff;background:#241433}
+.avatar{width:38px;height:38px;display:grid;place-items:center;border-radius:50%;background:#39204f;color:#e5c9ff;font-size:18px}
+.profile-name{color:#f3e6ff;font-weight:bold}
+.profile-meta{color:#a88bbd;font-size:11px}
+.login-input{width:100%;background:#090611;border:1px solid #7540a0;color:#f3e6ff;padding:11px;border-radius:6px;font:inherit;outline:none}
+.login-input:focus{border-color:#c77dff;box-shadow:0 0 0 2px #c77dff22}
+.login-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.login-error{color:#ff8caa;min-height:18px;font-size:12px;margin-top:8px}
+#profileMenu{display:none;position:absolute;right:12px;top:42px;width:220px;background:#120b19;border:1px solid #7540a0;padding:10px;z-index:12;box-shadow:var(--shadow)}
+#profileMenu.open{display:block}
+.profile-menu-button{width:100%;text-align:left;background:transparent;border:1px solid transparent;padding:9px;border-radius:5px}
+.profile-menu-button:hover{background:#30203f;border-color:#65358d}
+
+</style>
+</head>
+<body>
+<div id="boot">
+  <pre id="bootText">PHANTOM SYSTEMS // PRE-BOOT ENVIRONMENT
+----------------------------------------
+Initializing display subsystem...
+Checking virtual memory map...
+Loading desktop shell...</pre>
+  <div class="bootbar"><div id="bootProgress"></div></div>
+  <p class="muted">Press any key to skip boot</p>
+</div>
+
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">◈ PHANTOM OS</div>
+    <div class="login-sub">IDENTITY GATEWAY // LOCAL PROFILES</div>
+    <div id="profilePicker">
+      <h3 style="color:#e5c9ff;font-size:13px">SELECT A PROFILE</h3>
+      <div class="profile-list" id="profileList"></div>
+      <div class="muted" style="font-size:11px;margin:18px 0 8px">OR CREATE A NEW LOCAL PROFILE</div>
+      <input class="login-input" id="newProfileName" maxlength="24" placeholder="Enter a display name" autocomplete="off">
+      <div class="login-actions"><button class="task" id="createProfile">＋ CREATE PROFILE</button></div>
+      <div class="login-error" id="loginError" aria-live="polite"></div>
+    </div>
+    <div class="muted" style="text-align:center;font-size:10px;margin-top:18px">LOCAL DEMO ONLY · NO PASSWORD OR ACCOUNT REQUIRED</div>
+  </div>
+</div>
+
+<div id="desktop">
+  <header class="topbar"><span class="brand">◈ PHANTOM OS</span><span>LOCAL SESSION // <span class="status">SECURE SIMULATION</span></span><button class="task" id="profileButton" style="padding:4px 9px">👤 <span id="activeProfileLabel">GUEST</span> ▾</button><span id="topClock"></span></header>
+  <section class="desktop-icons">
+    <button class="app-icon" data-open="terminal"><span class="glyph">▣</span>Terminal</button>
+    <button class="app-icon" data-open="files"><span class="glyph">▤</span>File vault</button>
+    <button class="app-icon" data-open="system"><span class="glyph">◈</span>System</button>
+    <button class="app-icon" data-open="about"><span class="glyph">◇</span>About</button>
+  </section>
+  <section class="window" id="terminal" style="top:15%;left:22%">
+    <div class="titlebar"><span>▣ TERMINAL — guest@phantom</span><div class="win-controls"><button data-minimize>−</button><button data-close>×</button></div></div>
+    <div class="content"><div class="terminal-output" id="terminalOutput">PHANTOM OS [Version 0.3.0]
+Type <span class="status">help</span> to see available commands. Use ↑/↓ for history and Tab to autocomplete.
+This is a local fictional terminal. Commands are simulations only.
+
+</div><form class="promptline" id="terminalForm"><span>guest@phantom:~$</span><input id="commandInput" autocomplete="off" spellcheck="false" aria-label="Terminal command"></form></div>
+  </section>
+  <section class="window" id="files" style="top:22%;left:32%;width:520px;height:350px">
+    <div class="titlebar"><span>▤ FILE VAULT</span><div class="win-controls"><button data-minimize>−</button><button data-close>×</button></div></div>
+    <div class="content">
+      <div class="panel">
+        <h3>HOME / GUEST <span class="muted" id="storageStatus">— LOCAL STORAGE</span></h3>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">
+          <button class="task" id="newFile">＋ FILE</button>
+          <button class="task" id="newFolder">＋ FOLDER</button>
+        </div>
+        <div id="fileList" aria-live="polite"></div>
+      </div>
+      <div class="panel" id="editorPanel" style="display:none">
+        <h3 id="editorTitle">TEXT EDITOR</h3>
+        <textarea id="fileEditor" spellcheck="false" style="width:100%;min-height:135px;resize:vertical;background:#090611;color:#f3e6ff;border:1px solid #7540a0;padding:10px;font:13px ui-monospace,monospace"></textarea>
+        <div style="display:flex;gap:8px;margin-top:9px">
+          <button class="task" id="saveFile">SAVE</button>
+          <button class="task" id="closeEditor">CLOSE</button>
+        </div>
+      </div>
+      <p class="muted">Virtual files are saved in this browser on this device. No real files are accessed or uploaded.</p>
+    </div>
+  </section>
+  <section class="window" id="system" style="top:18%;left:29%;width:500px;height:370px">
+    <div class="titlebar"><span>◈ SYSTEM MONITOR</span><div class="win-controls"><button data-minimize>−</button><button data-close>×</button></div></div>
+    <div class="content"><div class="panel"><h3>SESSION STATUS</h3><div>Kernel <span class="status">ONLINE</span></div><div>Network <span class="status">SIMULATED / LOCAL</span></div><div>Security mode <span class="status">DEMO</span></div><div>Uptime <span id="uptime">00:00:00</span></div></div><div class="panel"><h3>RESOURCE METER</h3><div class="muted">CPU</div><div class="bootbar"><div style="width:23%;height:100%;background:var(--green)"></div></div><div class="muted">MEMORY</div><div class="bootbar"><div style="width:41%;height:100%;background:var(--green)"></div></div></div></div>
+  </section>
+  <section class="window" id="about" style="top:25%;left:35%;width:420px;height:280px">
+    <div class="titlebar"><span>◇ ABOUT PHANTOM OS</span><div class="win-controls"><button data-minimize>−</button><button data-close>×</button></div></div>
+    <div class="content"><h2 class="brand">PHANTOM OS</h2><p>A fictional desktop environment built as a single HTML file.</p><p class="muted">Version 0.2.0 // Terminal Expansion</p><p class="status">Built for curiosity. Runs locally in your browser.</p></div>
+  </section>
+  <div id="profileMenu"><div class="muted" style="font-size:11px;padding:5px 8px">ACTIVE PROFILE</div><div id="profileMenuName" class="profile-name" style="padding:5px 8px">Guest</div><button class="profile-menu-button" id="switchProfile">⇄ Switch profile / sign out</button></div>
+  <div id="startMenu"><h3 class="brand">PHANTOM MENU</h3><button class="menuitem" data-open="terminal">▣ &nbsp; Terminal</button><button class="menuitem" data-open="files">▤ &nbsp; File vault</button><button class="menuitem" data-open="system">◈ &nbsp; System monitor</button><button class="menuitem" data-open="about">◇ &nbsp; About Phantom OS</button></div>
+  <footer id="taskbar"><button class="task" id="startButton">◈ MENU</button><button class="task" data-open="terminal">▣ TERMINAL</button><button class="task" data-open="files">▤ FILES</button><span id="clock"></span></footer>
+</div>
+<script>
+const boot=document.getElementById('boot'),desktop=document.getElementById('desktop'),progress=document.getElementById('bootProgress');
+let bootDone=false,started=Date.now();
+function finishBoot(){if(bootDone)return;bootDone=true;boot.style.display='none';showLogin();}
+let pct=0;const bootTimer=setInterval(()=>{pct+=Math.random()*16+5;progress.style.width=Math.min(100,pct)+'%';if(pct>=100){clearInterval(bootTimer);setTimeout(finishBoot,350)}},180);
+window.addEventListener('keydown',e=>{if(!bootDone)finishBoot()},{once:true});
+// Local profile picker. Profiles are display names only; no passwords or account data.
+const PROFILE_KEY='phantom-os-profiles-v1';
+const ACTIVE_PROFILE_KEY='phantom-os-active-profile-v1';
+let profiles=[];
+let activeProfile='Guest';
+try{
+  const storedProfiles=JSON.parse(localStorage.getItem(PROFILE_KEY)||'[]');
+  if(Array.isArray(storedProfiles))profiles=storedProfiles.filter(p=>typeof p==='string'&&p.trim()).slice(0,8);
+}catch(err){profiles=[];}
+function saveProfiles(){
+  try{localStorage.setItem(PROFILE_KEY,JSON.stringify(profiles));}catch(err){}
+}
+function showLogin(){
+  desktop.style.display='none';
+  document.getElementById('loginScreen').style.display='flex';
+  document.getElementById('profileMenu').classList.remove('open');
+  renderProfiles();
+}
+function renderProfiles(){
+  const list=document.getElementById('profileList');
+  list.innerHTML='';
+  if(!profiles.length){
+    list.innerHTML='<div class="muted" style="font-size:12px;padding:10px 2px">No saved profiles yet. Create one below.</div>';
+  }else{
+    profiles.forEach(name=>{
+      const button=document.createElement('button');
+      button.className='profile-choice';
+      const avatar=document.createElement('span');avatar.className='avatar';avatar.textContent=name.charAt(0).toUpperCase();
+      const info=document.createElement('span');
+      const title=document.createElement('span');title.className='profile-name';title.textContent=name;
+      const meta=document.createElement('span');meta.className='profile-meta';meta.textContent='LOCAL PROFILE';
+      info.append(title,document.createElement('br'),meta);button.append(avatar,info);
+      button.addEventListener('click',()=>enterProfile(name));
+      list.append(button);
+    });
+  }
+}
+function enterProfile(name){
+  activeProfile=name;
+  try{localStorage.setItem(ACTIVE_PROFILE_KEY,name);}catch(err){}
+  document.getElementById('activeProfileLabel').textContent=name.toUpperCase();
+  document.getElementById('profileMenuName').textContent=name;
+  document.getElementById('loginScreen').style.display='none';
+  desktop.style.display='block';
+  openWindow('terminal');
+}
+document.getElementById('createProfile').addEventListener('click',()=>{
+  const field=document.getElementById('newProfileName');
+  const name=field.value.trim();
+  const error=document.getElementById('loginError');
+  if(!name){error.textContent='Enter a display name first.';return;}
+  if(profiles.some(p=>p.toLowerCase()===name.toLowerCase())){error.textContent='That profile already exists. Select it above.';return;}
+  if(profiles.length>=8){error.textContent='Profile limit reached (8).';return;}
+  profiles.push(name);saveProfiles();field.value='';error.textContent='';
+  enterProfile(name);
+});
+document.getElementById('newProfileName').addEventListener('keydown',e=>{
+  if(e.key==='Enter')document.getElementById('createProfile').click();
+});
+document.getElementById('profileButton').addEventListener('click',()=>{
+  document.getElementById('profileMenu').classList.toggle('open');
+});
+document.getElementById('switchProfile').addEventListener('click',showLogin);
+
+function openWindow(id){const w=document.getElementById(id);if(!w)return;document.querySelectorAll('.window').forEach(x=>x.classList.remove('active'));w.classList.add('active');document.getElementById('startMenu').classList.remove('open');}
+document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>openWindow(b.dataset.open)));
+document.querySelectorAll('[data-close],[data-minimize]').forEach(b=>b.addEventListener('click',()=>b.closest('.window').classList.remove('active')));
+document.getElementById('startButton').addEventListener('click',()=>document.getElementById('startMenu').classList.toggle('open'));
+document.addEventListener('click',e=>{if(!e.target.closest('#profileMenu')&&!e.target.closest('#profileButton'))document.getElementById('profileMenu').classList.remove('open');});
+document.addEventListener('pointerdown',e=>{const w=e.target.closest('.window');if(w){document.querySelectorAll('.window').forEach(x=>x.style.zIndex=4);w.style.zIndex=6;}});
+document.querySelectorAll('.titlebar').forEach(bar=>{let dx=0,dy=0,drag=false;bar.addEventListener('pointerdown',e=>{if(e.target.closest('button'))return;drag=true;dx=e.clientX-bar.parentElement.offsetLeft;dy=e.clientY-bar.parentElement.offsetTop;bar.setPointerCapture(e.pointerId)});bar.addEventListener('pointermove',e=>{if(!drag)return;const w=bar.parentElement;w.style.left=Math.max(0,Math.min(innerWidth-w.offsetWidth,e.clientX-dx))+'px';w.style.top=Math.max(38,Math.min(innerHeight-70,e.clientY-dy))+'px'});bar.addEventListener('pointerup',()=>drag=false);bar.addEventListener('pointercancel',()=>drag=false)});
+const out=document.getElementById('terminalOutput'),input=document.getElementById('commandInput');
+const commandHistory=[];
+let historyPosition=0;
+const availableCommands=['help','whoami','date','status','scan','clear','neofetch','apps','motd','about','echo','reboot'];
+function print(s){out.textContent+=s+'\n';out.parentElement.scrollTop=out.parentElement.scrollHeight;}
+function runCommand(raw){
+  const cmd=raw.trim();
+  const lower=cmd.toLowerCase();
+  const [verb,...args]=cmd.split(/\s+/);
+  switch(verb.toLowerCase()){
+    case 'help':
+      print('PHANTOM SHELL // COMMAND INDEX\n  help       Show available commands\n  whoami     Display current user\n  date       Show local date and time\n  status     Show demo system status\n  scan       Run a fictional visual scan\n  apps       List installed demo applications\n  motd       Display the message of the day\n  about      Show operating system information\n  echo TEXT  Print text to the terminal\n  neofetch   Display Phantom system info\n  clear      Clear terminal output\n  reboot     Restart the desktop simulation');
+      break;
+    case 'whoami': print('guest'); break;
+    case 'date': print(new Date().toString()); break;
+    case 'status': print('KERNEL: ONLINE\nNETWORK: LOCAL SIMULATION\nSECURITY: DEMO MODE\nSESSION: ACTIVE'); break;
+    case 'scan': print('[SIMULATION] Scanning fictional local environment...\n[OK] Desktop shell responsive\n[OK] Demo services available\n[OK] No external systems contacted'); break;
+    case 'apps': print('INSTALLED APPLICATIONS\n  [01] Terminal\n  [02] File Vault\n  [03] System Monitor\n  [04] About Phantom OS'); break;
+    case 'motd': print('WELCOME BACK, GUEST.\nCuriosity is your greatest exploit.'); break;
+    case 'about': print('PHANTOM OS v0.2.0\nA fictional desktop environment.\nSingle-file build // Cyberpunk purple edition.'); break;
+    case 'echo': print(args.join(' ')); break;
+    case 'neofetch': print('  ◈ PHANTOM OS\n  ────────────\n  Host: Browser Sandbox\n  Shell: phantom-shell\n  Theme: Cyberpunk Purple\n  Version: 0.3.0'); break;
+    case 'clear': out.textContent=''; break;
+    case 'reboot':
+      print('Restarting Phantom OS simulation...');
+      setTimeout(()=>{document.querySelectorAll('.window').forEach(w=>w.classList.remove('active'));bootDone=false;boot.style.display='flex';desktop.style.display='none';progress.style.width='0%';pct=0;const restart=setInterval(()=>{pct+=25;progress.style.width=Math.min(100,pct)+'%';if(pct>=100){clearInterval(restart);finishBoot();}},150);},450);
+      break;
+    case '': break;
+    default: print('Command not found: '+verb+'\nType "help" for available commands.');
+  }
+}
+document.getElementById('terminalForm').addEventListener('submit',e=>{
+  e.preventDefault();
+  const raw=input.value;
+  if(raw.trim()){
+    commandHistory.push(raw);
+    historyPosition=commandHistory.length;
+    print('guest@phantom:~$ '+raw);
+    runCommand(raw);
+  }
+  input.value='';
+});
+input.addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){
+    e.preventDefault();
+    if(commandHistory.length){historyPosition=Math.max(0,historyPosition-1);input.value=commandHistory[historyPosition];}
+  }else if(e.key==='ArrowDown'){
+    e.preventDefault();
+    historyPosition=Math.min(commandHistory.length,historyPosition+1);
+    input.value=historyPosition===commandHistory.length?'':commandHistory[historyPosition];
+  }else if(e.key==='Tab'){
+    e.preventDefault();
+    const partial=input.value.trim().toLowerCase();
+    if(!partial)return;
+    const matches=availableCommands.filter(c=>c.startsWith(partial));
+    if(matches.length===1)input.value=matches[0]+' ';
+    else if(matches.length>1)print('COMMAND MATCHES: '+matches.join('  '));
+  }
+});
+// PHANTOM virtual file system: stored only in this browser via localStorage.
+const FS_KEY='phantom-os-files-v1';
+const starterFiles=[
+  {id:'folder-docs',name:'Documents',type:'folder',parent:'root'},
+  {id:'folder-projects',name:'Projects',type:'folder',parent:'root'},
+  {id:'file-readme',name:'readme.txt',type:'file',parent:'root',content:'WELCOME TO PHANTOM OS\n\nThis is your local virtual file vault.\nCreate folders, write notes, and save your work.'},
+  {id:'file-notes',name:'ideas.txt',type:'file',parent:'folder-docs',content:'PHANTOM OS IDEAS\n- Custom themes\n- Terminal commands\n- More desktop apps'}
+];
+let virtualFiles;
+try{
+  const saved=localStorage.getItem(FS_KEY);
+  virtualFiles=saved?JSON.parse(saved):starterFiles;
+  if(!Array.isArray(virtualFiles))virtualFiles=starterFiles;
+}catch(err){virtualFiles=starterFiles;}
+let currentFileId=null;
+function persistFiles(){
+  try{
+    localStorage.setItem(FS_KEY,JSON.stringify(virtualFiles));
+    document.getElementById('storageStatus').textContent='— SAVED LOCALLY';
+  }catch(err){
+    document.getElementById('storageStatus').textContent='— STORAGE UNAVAILABLE';
+    alert('Browser storage is unavailable or full. Your latest changes may not persist.');
+  }
+}
+function escapeText(value){
+  return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+}
+function renderFiles(){
+  const list=document.getElementById('fileList');
+  const entries=virtualFiles.filter(f=>f.parent==='root');
+  if(!entries.length){list.innerHTML='<p class="muted">This folder is empty.</p>';return;}
+  list.innerHTML=entries.map(f=>{
+    const isFolder=f.type==='folder';
+    return `<div style="display:flex;align-items:center;gap:8px;padding:9px 4px;border-bottom:1px solid #38204f;flex-wrap:wrap">
+      <span style="flex:1;min-width:110px">${isFolder?'📁':'📄'} ${escapeText(f.name)}</span>
+      <button class="task" data-action="${isFolder?'folder':'open'}" data-id="${escapeText(f.id)}">${isFolder?'OPEN':'EDIT'}</button>
+      <button class="task" data-action="rename" data-id="${escapeText(f.id)}">RENAME</button>
+      <button class="task" data-action="delete" data-id="${escapeText(f.id)}">DELETE</button>
+    </div>`;
+  }).join('');
+}
+function makeId(){return 'item-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,7);}
+document.getElementById('newFile').addEventListener('click',()=>{
+  const name=prompt('New file name (include .txt if you like):','untitled.txt');
+  if(!name||!name.trim())return;
+  virtualFiles.push({id:makeId(),name:name.trim(),type:'file',parent:'root',content:''});
+  persistFiles();renderFiles();
+});
+document.getElementById('newFolder').addEventListener('click',()=>{
+  const name=prompt('New folder name:','New Folder');
+  if(!name||!name.trim())return;
+  virtualFiles.push({id:makeId(),name:name.trim(),type:'folder',parent:'root'});
+  persistFiles();renderFiles();
+});
+document.getElementById('fileList').addEventListener('click',e=>{
+  const button=e.target.closest('button[data-action]');
+  if(!button)return;
+  const item=virtualFiles.find(f=>f.id===button.dataset.id);
+  if(!item)return;
+  const action=button.dataset.action;
+  if(action==='open'&&item.type==='file'){
+    currentFileId=item.id;
+    document.getElementById('editorTitle').textContent='TEXT EDITOR — '+item.name;
+    document.getElementById('fileEditor').value=item.content||'';
+    document.getElementById('editorPanel').style.display='block';
+  }else if(action==='folder'){
+    alert('Folder navigation is coming in a future build. Your folder is saved.');
+  }else if(action==='rename'){
+    const name=prompt('Rename item:',item.name);
+    if(name&&name.trim()){item.name=name.trim();persistFiles();renderFiles();}
+  }else if(action==='delete'){
+    if(!confirm('Delete "'+item.name+'"? This cannot be undone.'))return;
+    const idsToDelete=new Set([item.id]);
+    let changed=true;
+    while(changed){
+      changed=false;
+      virtualFiles.forEach(f=>{if(idsToDelete.has(f.parent)&&!idsToDelete.has(f.id)){idsToDelete.add(f.id);changed=true;}});
+    }
+    virtualFiles=virtualFiles.filter(f=>!idsToDelete.has(f.id));
+    if(idsToDelete.has(currentFileId)){currentFileId=null;document.getElementById('editorPanel').style.display='none';}
+    persistFiles();renderFiles();
+  }
+});
+document.getElementById('saveFile').addEventListener('click',()=>{
+  const item=virtualFiles.find(f=>f.id===currentFileId);
+  if(!item)return;
+  item.content=document.getElementById('fileEditor').value;
+  persistFiles();
+  print('[FILE VAULT] Saved '+item.name+' to this browser.');
+});
+document.getElementById('closeEditor').addEventListener('click',()=>{
+  document.getElementById('editorPanel').style.display='none';currentFileId=null;
+});
+renderFiles();
+function tick(){const d=new Date();document.getElementById('clock').textContent=d.toLocaleTimeString();document.getElementById('topClock').textContent=d.toLocaleDateString()+' '+d.toLocaleTimeString();const s=Math.floor((Date.now()-started)/1000);document.getElementById('uptime').textContent=[Math.floor(s/3600),Math.floor(s%3600/60),s%60].map(n=>String(n).padStart(2,'0')).join(':');}
+tick();setInterval(tick,1000);
+</script>
+</body>
+</html>
